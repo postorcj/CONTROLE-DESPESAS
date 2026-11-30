@@ -414,10 +414,11 @@ function carregarOneSignal(){
     const sc = document.createElement('script');
     sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
     sc.defer = true;
-    sc.onerror = ()=>erro(new Error('sem internet para carregar as notificações'));
+    // se o arquivo do OneSignal nem chegou a carregar (sem internet ou bloqueado), dá pra tentar de novo
+    sc.onerror = ()=>{ sc.remove(); window.OneSignalDeferred = []; pushPronto = null; erro(new Error('não foi possível carregar o OneSignal (internet ou bloqueador de anúncios)')); };
     document.head.appendChild(sc);
   });
-  pushPronto.catch(()=>{ pushPronto = null; });
+  // se o OneSignal carregou mas falhou ao iniciar, guarda o erro original (tentar de novo só repetiria "SDK already initialized")
   return pushPronto;
 }
 // Ao abrir o app: se este aparelho já tinha ativado, confere a inscrição e renova a etiqueta.
@@ -458,7 +459,8 @@ async function alternarNotificacoes(){
     }
     render();
   }catch(e){
-    alert('Não foi possível ativar as notificações agora. Confira a internet e tente de novo.');
+    const detalhe = (e && (e.message || e.toString())) || 'erro desconhecido';
+    alert('Não foi possível ativar as notificações agora.\n\nMotivo técnico: ' + detalhe + '\n\nSe o erro continuar, recarregue a página (Ctrl+F5) e tente uma vez só.');
     console.log(e);
   }
 }
