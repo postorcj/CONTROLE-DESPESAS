@@ -176,6 +176,30 @@ tbody tr:hover{background:#FAFBF9;}
 .fixa-row .btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
 .badge.fx-pendente{background:#FBEEDB;color:var(--amber);}
 .badge.fx-ignorada{background:#ECEFEC;color:var(--ink-soft);}
+.modal.modal-xl{max-width:900px;}
+.fx-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 12px;flex-wrap:wrap;}
+.fx-nav .mes{font-family:'Zilla Slab',serif;font-size:19px;font-weight:600;letter-spacing:.3px;}
+.fx-nav .setas{display:flex;gap:6px;align-items:center;}
+.fx-plano{margin-bottom:16px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;}
+.fx-plano-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;color:#fff;font-weight:700;font-size:13.5px;letter-spacing:.3px;}
+.fx-plano-head small{font-weight:500;opacity:.92;font-size:12px;}
+.fx-tablewrap{overflow-x:auto;}
+table.fx{width:100%;border-collapse:collapse;font-size:13px;}
+table.fx th{background:#F5F7F5;color:var(--ink-soft);font-size:11px;font-weight:700;text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule);white-space:nowrap;}
+table.fx td{padding:8px 12px;border-bottom:1px solid var(--rule);vertical-align:middle;}
+table.fx tr:last-child td{border-bottom:none;}
+table.fx td.chk{width:32px;text-align:center;font-size:15px;}
+table.fx td.venc{white-space:nowrap;font-weight:600;}
+table.fx td.venc small{display:block;font-weight:500;font-size:11px;color:var(--red);}
+table.fx td.val{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;}
+table.fx tr.lancada td.nome{color:#2F6FB0;text-decoration:line-through;}
+table.fx td.nome{font-weight:600;}
+table.fx td.acoes-fx{white-space:nowrap;text-align:right;}
+table.fx td.acoes-fx .btn-sm{margin-left:4px;}
+.badge.fx-lancado{background:#2F8F5B;color:#fff;}
+.badge.fx-pendente{background:#FBE6E6;color:var(--red);}
+.fx-plano-foot{display:flex;gap:18px;flex-wrap:wrap;padding:8px 14px;background:#F8FAF8;border-top:1px solid var(--rule);font-size:12px;color:var(--ink-soft);}
+.fx-plano-foot b{color:var(--ink);}
 .fixas-resumo{font-size:12.5px;color:var(--ink-soft);margin:-8px 0 12px;}
 .notice{margin:14px 24px 0;background:#FBEEDB;border:1px solid #E9CFA4;color:#7A4A0E;border-radius:8px;padding:11px 14px;font-size:12.5px;line-height:1.45;}
 
@@ -271,6 +295,7 @@ let state = {
   pushAppId: '',
   pushAtivo: false,
   fixasModalOpen: false,
+  fixasMes: '',
   prefill: null,
   backendDesatualizado: false,
   backendSemContas: false,
@@ -476,9 +501,10 @@ function diasEntre(aIso, bIso){
   const [yb,mb,db] = bIso.split('-').map(Number);
   return Math.round((Date.UTC(yb,mb-1,db) - Date.UTC(ya,ma-1,da)) / 86400000);
 }
-function calcularFixas(){
+function calcularFixas(mesRef){
   const hoje = todayStr();
-  const mes = hoje.slice(0,7);
+  const mesAtual = hoje.slice(0,7);
+  const mes = mesRef || mesAtual;
   const [ano, m] = mes.split('-').map(Number);
   const diasNoMes = new Date(ano, m, 0).getDate();
   const grupos = new Map();
@@ -494,6 +520,8 @@ function calcularFixas(){
   grupos.forEach((cs, chave)=>{
     cs.sort((a,b)=>String(b.vencimento||'').localeCompare(String(a.vencimento||'')));
     const ultima = cs[0];
+    // olhando um mês passado, não mostra fixas que só passaram a existir depois dele
+    if(mes < mesAtual && String(cs[cs.length-1].vencimento||'').slice(0,7) > mes) return;
     const doMes = cs.find(c=>String(c.vencimento||'').slice(0,7)===mes) || null;
     const ignorada = state.fixasIgnoradas.some(i=>i.chave===chave && i.mes===mes);
     const status = doMes ? 'lancada' : (ignorada ? 'ignorada' : 'pendente');
@@ -503,7 +531,7 @@ function calcularFixas(){
     lista.push({
       chave, nome: ultima.fornecedor, plano: ultima.plano, valorUltimo: ultima.valor,
       vencEsperado, dias, status, doMes, contas: cs,
-      alerta: status==='pendente' && dias <= FIXAS_DIAS_ALERTA,
+      alerta: mes===mesAtual && status==='pendente' && dias <= FIXAS_DIAS_ALERTA,
     });
   });
   return lista.sort((a,b)=> (a.alerta===b.alerta ? 0 : (a.alerta ? -1 : 1))
@@ -544,27 +572,27 @@ async function syncFixasIgnoradas(added, deletedIds, retriesLeft){
     render();
   }
 }
-function ignorarFixaNoMes(chave){
-  const mes = todayStr().slice(0,7);
+function ignorarFixaNoMes(chave, mesRef){
+  const mes = mesRef || todayStr().slice(0,7);
   if(state.fixasIgnoradas.some(i=>i.chave===chave && i.mes===mes)) return;
   const item = { id: chave + '|' + mes, chave, mes };
   state.fixasIgnoradas.push(item);
   render();
   syncFixasIgnoradas([item], []);
 }
-function desfazerIgnorarFixa(chave){
-  const mes = todayStr().slice(0,7);
+function desfazerIgnorarFixa(chave, mesRef){
+  const mes = mesRef || todayStr().slice(0,7);
   const id = chave + '|' + mes;
   state.fixasIgnoradas = state.fixasIgnoradas.filter(i=>i.id!==id);
   render();
   syncFixasIgnoradas([], [id]);
 }
-function lancarFixa(chave){
-  const f = calcularFixas().find(x=>x.chave===chave);
+function lancarFixa(chave, mesRef){
+  const f = calcularFixas(mesRef).find(x=>x.chave===chave);
   if(!f) return;
   state.prefill = { fornecedor: f.nome, plano: f.plano, valor: f.valorUltimo, vencimento: f.vencEsperado };
   state.modalTipo = 'conta-a-pagar'; state.editId = null;
-  state.modalOpen = true; state.fixasModalOpen = false; state.exportOpen = false;
+  state.modalOpen = true; state.fixasModalOpen = false; state.fixasMes = ''; state.exportOpen = false;
   render();
 }
 function removerDasFixas(chave){
@@ -1036,37 +1064,82 @@ function contaSelectField(name, label, selectedId, obrigatorio){
     </div>`;
 }
 
+const MESES_PT = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+function mesAnteriorOuProximo(mes, delta){
+  const [a, m] = mes.split('-').map(Number);
+  const d = new Date(a, m - 1 + delta, 1);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+}
+// Conferência das despesas fixas do mês, separadas por plano de contas
+// (mesmo desenho da planilha: fornecedor, dia do vencimento, valor e situação).
 function renderFixasModal(){
-  const lista = calcularFixas();
-  const mes = todayStr().slice(0,7).split('-').reverse().join('/');
+  const mesAtual = todayStr().slice(0,7);
+  const mes = state.fixasMes || mesAtual;
+  const lista = calcularFixas(mes);
+  const [ano, mm] = mes.split('-').map(Number);
   const lancadas = lista.filter(f=>f.status==='lancada').length;
+  const pendentes = lista.filter(f=>f.status==='pendente').length;
+  const ehAtual = mes===mesAtual;
+
+  // um bloco por plano de contas (na ordem dos planos), fornecedores em ordem alfabética
+  const idsPlanos = state.planos.map(p=>p.id);
+  lista.forEach(f=>{ if(!idsPlanos.includes(f.plano)) idsPlanos.push(f.plano); });
+  const blocos = idsPlanos.map(id=>({ plano: planoInfo(id), itens: lista.filter(f=>f.plano===id).sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR')) })).filter(b=>b.itens.length);
+
+  const valorDe = f => f.doMes ? f.doMes.valor : f.valorUltimo;
   return `
     <div class="modal-overlay" id="fixas-overlay">
-      <div class="modal modal-wide">
-        <h2>Despesas fixas · ${mes}</h2>
-        ${lista.length ? `<p class="fixas-resumo"><b>${lancadas}</b> de <b>${lista.length}</b> já lançada${lancadas===1?'':'s'} neste mês.</p>` : ''}
-        <div class="planos-list" style="max-height:400px;">
-          ${lista.length===0 ? `<p style="font-size:13px;color:var(--ink-soft);line-height:1.5;">Nenhuma despesa fixa ainda. Ao lançar ou editar uma despesa, marque <b>Despesa fixa (todo mês)</b> — ou selecione despesas já lançadas na tela principal e clique em <b>Marcar como fixas</b>.</p>` : lista.map(f=>{
-            const plano = planoInfo(f.plano);
-            const rotulo = {lancada:'LANÇADA', pendente:'PENDENTE', ignorada:'IGNORADA'}[f.status];
-            const cls = {lancada:'paga', pendente:'fx-pendente', ignorada:'fx-ignorada'}[f.status];
-            let meta;
-            if(f.status==='lancada') meta = 'Vencimento ' + fmtDate(f.doMes.vencimento) + ' · ' + fmtMoney(f.doMes.valor);
-            else if(f.status==='ignorada') meta = 'Ignorada neste mês · costuma vencer dia ' + f.vencEsperado.slice(8,10);
-            else meta = 'Costuma vencer dia ' + f.vencEsperado.slice(8,10) + ' · último valor ' + fmtMoney(f.valorUltimo) + (f.alerta ? ' · <b style="color:var(--red);">' + textoPrazoFixa(f) + '</b>' : '');
+      <div class="modal modal-xl">
+        <h2>Despesas fixas</h2>
+        <div class="fx-nav">
+          <div class="mes">${MESES_PT[mm-1]}/${ano}</div>
+          <div class="setas">
+            <button type="button" class="btn btn-outline btn-sm" data-fixas-nav="-1" title="Mês anterior">◀</button>
+            ${ehAtual ? '' : `<button type="button" class="btn btn-outline btn-sm" data-fixas-nav="hoje">Mês atual</button>`}
+            <button type="button" class="btn btn-outline btn-sm" data-fixas-nav="1" title="Próximo mês" ${ehAtual?'disabled style="opacity:.4;cursor:not-allowed;"':''}>▶</button>
+          </div>
+        </div>
+        ${lista.length ? `<p class="fixas-resumo"><b>${lancadas}</b> de <b>${lista.length}</b> lançada${lancadas===1?'':'s'}${pendentes ? ' · <b style="color:var(--red);">' + pendentes + ' pendente' + (pendentes===1?'':'s') + '</b>' : ' · tudo lançado ✓'}</p>` : ''}
+        ${lista.length===0 ? `<p style="font-size:13px;color:var(--ink-soft);line-height:1.5;">Nenhuma despesa fixa neste mês. Ao lançar ou editar uma despesa, marque <b>Despesa fixa (todo mês)</b> — ou selecione despesas já lançadas na tela principal e clique em <b>Marcar como fixas</b>.</p>` : ''}
+        <div style="max-height:62vh;overflow-y:auto;">
+          ${blocos.map(bl=>{
+            const lan = bl.itens.filter(f=>f.status==='lancada');
+            const totLan = lan.reduce((s,f)=>s+valorDe(f),0);
+            const totPen = bl.itens.filter(f=>f.status!=='lancada').reduce((s,f)=>s+valorDe(f),0);
             return `
-            <div class="fixa-row">
-              <div class="info">
-                <div class="nome">${escapeHtml(f.nome)} <span class="plano-tag" style="display:inline-block;font-size:10.5px;font-weight:400;padding:2px 8px;border-radius:20px;color:#fff;background:${plano.color};margin-left:4px;">${plano.label}</span></div>
-                <div class="meta">${meta}</div>
-              </div>
-              <div class="btns">
-                <span class="badge ${cls}">${rotulo}</span>
-                ${f.status==='pendente' ? `<button type="button" class="btn btn-primary btn-sm" data-fixa-lancar="${escapeAttr(f.chave)}">Lançar</button><button type="button" class="btn btn-outline btn-sm" data-fixa-ignorar="${escapeAttr(f.chave)}">Ignorar este mês</button>` : ''}
-                ${f.status==='ignorada' ? `<button type="button" class="btn btn-outline btn-sm" data-fixa-desfazer="${escapeAttr(f.chave)}">Desfazer</button><button type="button" class="btn btn-primary btn-sm" data-fixa-lancar="${escapeAttr(f.chave)}">Lançar</button>` : ''}
-                <button type="button" class="icon-btn danger" data-fixa-remover="${escapeAttr(f.chave)}" title="Tirar das despesas fixas">✕</button>
-              </div>
-            </div>`;
+          <div class="fx-plano">
+            <div class="fx-plano-head" style="background:${bl.plano.color};">
+              <span>${escapeHtml(bl.plano.label).toUpperCase()}</span>
+              <small>${lan.length} de ${bl.itens.length} lançada${lan.length===1?'':'s'}</small>
+            </div>
+            <div class="fx-tablewrap">
+            <table class="fx">
+              <thead><tr><th></th><th>FORNECEDOR</th><th>VENCIMENTO</th><th style="text-align:right;">VALOR</th><th>SITUAÇÃO</th><th></th></tr></thead>
+              <tbody>
+                ${bl.itens.map(f=>{
+                  const dia = String((f.doMes ? f.doMes.vencimento : f.vencEsperado)).slice(8,10);
+                  const rotulo = {lancada:'LANÇADO', pendente:'PENDENTE', ignorada:'IGNORADA'}[f.status];
+                  const cls = {lancada:'fx-lancado', pendente:'fx-pendente', ignorada:'fx-ignorada'}[f.status];
+                  const k = escapeAttr(f.chave), mAttr = 'data-mes="' + mes + '"';
+                  return `
+                <tr class="${f.status}">
+                  <td class="chk">${f.status==='lancada' ? '☑' : '☐'}</td>
+                  <td class="nome">${escapeHtml(f.nome)}</td>
+                  <td class="venc">DIA - ${dia}${f.alerta ? `<small>${textoPrazoFixa(f)}</small>` : ''}</td>
+                  <td class="val">${fmtMoney(valorDe(f))}</td>
+                  <td><span class="badge ${cls}">${rotulo}</span></td>
+                  <td class="acoes-fx">
+                    ${f.status==='pendente' ? `<button type="button" class="btn btn-primary btn-sm" data-fixa-lancar="${k}" ${mAttr}>Lançar</button><button type="button" class="btn btn-outline btn-sm" data-fixa-ignorar="${k}" ${mAttr}>Ignorar este mês</button>` : ''}
+                    ${f.status==='ignorada' ? `<button type="button" class="btn btn-outline btn-sm" data-fixa-desfazer="${k}" ${mAttr}>Desfazer</button><button type="button" class="btn btn-primary btn-sm" data-fixa-lancar="${k}" ${mAttr}>Lançar</button>` : ''}
+                    <button type="button" class="icon-btn danger" data-fixa-remover="${k}" title="Tirar das despesas fixas" style="margin-left:4px;">✕</button>
+                  </td>
+                </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+            </div>
+            <div class="fx-plano-foot"><span>Lançado: <b>${fmtMoney(totLan)}</b></span><span>Falta lançar: <b>${fmtMoney(totPen)}</b></span></div>
+          </div>`;
           }).join('')}
         </div>
         <div class="modal-actions">
@@ -1216,16 +1289,24 @@ function bindEvents(){
   const btnNotif = app.querySelector('#btn-notif');
   if(btnNotif) btnNotif.addEventListener('click', alternarNotificacoes);
   app.querySelector('#btn-fixas').addEventListener('click', ()=>{
-    state.fixasModalOpen = true; state.exportOpen=false; render();
+    state.fixasModalOpen = true; state.fixasMes = ''; state.exportOpen=false; render();
   });
-  app.querySelectorAll('[data-fixa-lancar]').forEach(b=>b.addEventListener('click', ()=>lancarFixa(b.dataset.fixaLancar)));
-  app.querySelectorAll('[data-fixa-ignorar]').forEach(b=>b.addEventListener('click', ()=>ignorarFixaNoMes(b.dataset.fixaIgnorar)));
-  app.querySelectorAll('[data-fixa-desfazer]').forEach(b=>b.addEventListener('click', ()=>desfazerIgnorarFixa(b.dataset.fixaDesfazer)));
+  app.querySelectorAll('[data-fixa-lancar]').forEach(b=>b.addEventListener('click', ()=>lancarFixa(b.dataset.fixaLancar, b.dataset.mes)));
+  app.querySelectorAll('[data-fixa-ignorar]').forEach(b=>b.addEventListener('click', ()=>ignorarFixaNoMes(b.dataset.fixaIgnorar, b.dataset.mes)));
+  app.querySelectorAll('[data-fixa-desfazer]').forEach(b=>b.addEventListener('click', ()=>desfazerIgnorarFixa(b.dataset.fixaDesfazer, b.dataset.mes)));
   app.querySelectorAll('[data-fixa-remover]').forEach(b=>b.addEventListener('click', ()=>removerDasFixas(b.dataset.fixaRemover)));
   const fixasOverlay = app.querySelector('#fixas-overlay');
   if(fixasOverlay){
-    fixasOverlay.addEventListener('click', e=>{ if(e.target===fixasOverlay){ state.fixasModalOpen=false; render(); } });
-    app.querySelector('#fixas-close').addEventListener('click', ()=>{ state.fixasModalOpen=false; render(); });
+    fixasOverlay.addEventListener('click', e=>{ if(e.target===fixasOverlay){ state.fixasModalOpen=false; state.fixasMes=''; render(); } });
+    app.querySelector('#fixas-close').addEventListener('click', ()=>{ state.fixasModalOpen=false; state.fixasMes=''; render(); });
+    app.querySelectorAll('[data-fixas-nav]').forEach(b=>b.addEventListener('click', ()=>{
+      const atual = todayStr().slice(0,7);
+      const v = b.dataset.fixasNav;
+      const base = state.fixasMes || atual;
+      const novo = v==='hoje' ? atual : mesAnteriorOuProximo(base, Number(v));
+      state.fixasMes = novo >= atual ? '' : novo;
+      render();
+    }));
   }
   const fixarBtn = app.querySelector('#btn-fixar');
   if(fixarBtn && state.selected.size>0){
