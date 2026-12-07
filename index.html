@@ -235,6 +235,8 @@ const LOCK_STORAGE_KEY = 'despesas-unlocked';
 const BACKEND_VERSAO_MINIMA = 4;
 // Avisa de uma despesa fixa ainda não lançada quando faltarem até este número de dias pro vencimento.
 const FIXAS_DIAS_ALERTA = 2;
+// Até quantos meses à frente dá pra olhar no painel de despesas fixas.
+const FIXAS_MESES_A_FRENTE = 12;
 let lastSyncPayload = null;
 
 // Formas de pagamento. "conta" diz se a forma mexe numa conta corrente:
@@ -1080,6 +1082,7 @@ function renderFixasModal(){
   const lancadas = lista.filter(f=>f.status==='lancada').length;
   const pendentes = lista.filter(f=>f.status==='pendente').length;
   const ehAtual = mes===mesAtual;
+  const limiteFuturo = mesAnteriorOuProximo(mesAtual, FIXAS_MESES_A_FRENTE);
 
   // um bloco por plano de contas (na ordem dos planos), fornecedores em ordem alfabética
   const idsPlanos = state.planos.map(p=>p.id);
@@ -1096,7 +1099,7 @@ function renderFixasModal(){
           <div class="setas">
             <button type="button" class="btn btn-outline btn-sm" data-fixas-nav="-1" title="Mês anterior">◀</button>
             ${ehAtual ? '' : `<button type="button" class="btn btn-outline btn-sm" data-fixas-nav="hoje">Mês atual</button>`}
-            <button type="button" class="btn btn-outline btn-sm" data-fixas-nav="1" title="Próximo mês" ${ehAtual?'disabled style="opacity:.4;cursor:not-allowed;"':''}>▶</button>
+            <button type="button" class="btn btn-outline btn-sm" data-fixas-nav="1" title="Próximo mês" ${mes>=limiteFuturo?'disabled style="opacity:.4;cursor:not-allowed;"':''}>▶</button>
           </div>
         </div>
         ${lista.length ? `<p class="fixas-resumo"><b>${lancadas}</b> de <b>${lista.length}</b> lançada${lancadas===1?'':'s'}${pendentes ? ' · <b style="color:var(--red);">' + pendentes + ' pendente' + (pendentes===1?'':'s') + '</b>' : ' · tudo lançado ✓'}</p>` : ''}
@@ -1304,7 +1307,8 @@ function bindEvents(){
       const v = b.dataset.fixasNav;
       const base = state.fixasMes || atual;
       const novo = v==='hoje' ? atual : mesAnteriorOuProximo(base, Number(v));
-      state.fixasMes = novo >= atual ? '' : novo;
+      if(novo > mesAnteriorOuProximo(atual, FIXAS_MESES_A_FRENTE)) return;
+      state.fixasMes = novo===atual ? '' : novo;
       render();
     }));
   }
