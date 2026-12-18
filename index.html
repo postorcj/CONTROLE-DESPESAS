@@ -228,6 +228,10 @@ table.rel tr.total td{font-weight:700;background:#F8FAF8;border-bottom:none;}
 .cm-resumo b{font-variant-numeric:tabular-nums;}
 .cm-filtro{margin:0;padding:8px 0;}
 .cm-filtro select{width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:5px;font-size:13.5px;font-family:'Inter',sans-serif;background:#fff;color:var(--ink);}
+.cm-filtro-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.cm-filtro .cm-filtro-2 select{min-width:0;}
+.cm-sec{background:#E9ECEF;display:flex;justify-content:space-between;align-items:center;padding:5px 10px;font-size:12.5px;font-weight:700;letter-spacing:.3px;border-bottom:1px solid #222;}
+.cm-sec b{font-variant-numeric:tabular-nums;font-weight:600;}
 .cm-nota{font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;}
 .cm-vazio{font-size:13px;color:var(--ink-soft);line-height:1.5;margin:14px 0 0;}
 
@@ -435,6 +439,8 @@ let state = {
   anexosVer: null,
   cmMes: '',
   cmPlano: '',
+  cmTipo: '',
+  cmSit: '',
   voltarCM: false,
   relMes: '',
   exportOpen: false,
@@ -1354,19 +1360,28 @@ function dadosContasMes(mes){
   const filtroPlano = state.cmPlano && state.planos.some(p=>p.id===state.cmPlano) ? state.cmPlano : '';
   const itens = state.contas
     .filter(c=>String(c.vencimento||'').slice(0,7)===mes && (c.fixa || ehParcela(c) || c.pagamento) && (!filtroPlano || c.plano===filtroPlano))
-    .map(c=>({ id:c.id, nome:c.fornecedor, valor:Number(c.valor)||0, venc:c.vencimento, pago:!!c.pagamento, pagamento:c.pagamento, obs:c.comentario||'', lancada:true, plano:c.plano }));
+    .map(c=>({ id:c.id, nome:c.fornecedor, valor:Number(c.valor)||0, venc:c.vencimento, pago:!!c.pagamento, pagamento:c.pagamento, obs:c.comentario||'', lancada:true, plano:c.plano, fixa:!!c.fixa }));
   calcularFixas(mes).filter(f=>f.status==='pendente' && (!filtroPlano || f.plano===filtroPlano)).forEach(f=>{
-    itens.push({ chave:f.chave, nome:f.nome, valor:Number(f.valorUltimo)||0, venc:f.vencEsperado, pago:false, obs:'', lancada:false, plano:f.plano });
+    itens.push({ chave:f.chave, nome:f.nome, valor:Number(f.valorUltimo)||0, venc:f.vencEsperado, pago:false, obs:'', lancada:false, plano:f.plano, fixa:true });
   });
-  itens.sort((a,b)=> String(a.venc).localeCompare(String(b.venc)) || a.nome.localeCompare(b.nome,'pt-BR'));
+  itens.sort((a,b)=> (Number(!!b.fixa) - Number(!!a.fixa)) || String(a.venc).localeCompare(String(b.venc)) || a.nome.localeCompare(b.nome,'pt-BR'));
+  const tipoSel = state.cmTipo, sitSel = state.cmSit;
+  for(let k = itens.length - 1; k >= 0; k--){
+    const i = itens[k];
+    if((tipoSel==='fixas' && !i.fixa) || (tipoSel==='outras' && i.fixa) || (sitSel==='pagas' && !i.pago) || (sitSel==='abertas' && i.pago)) itens.splice(k, 1);
+  }
   const soma = arr => arr.reduce((s,i)=>s+i.valor,0);
   return {
-    mes, itens, plano: filtroPlano, planoLabel: filtroPlano ? planoInfo(filtroPlano).label : '',
+    mes, itens, tipo: tipoSel, sit: sitSel, plano: filtroPlano, planoLabel: filtroPlano ? planoInfo(filtroPlano).label : '',
     total: soma(itens),
     pago: soma(itens.filter(i=>i.pago)),
     pendente: soma(itens.filter(i=>!i.pago)),
     naoLancado: soma(itens.filter(i=>!i.lancada)),
   };
+}
+function secoesContasMes(d){
+  const grupos = [{ titulo:'DESPESAS FIXAS', itens:d.itens.filter(i=>i.fixa) }, { titulo:'OUTRAS DESPESAS', itens:d.itens.filter(i=>!i.fixa) }];
+  return grupos.filter(g=>g.itens.length).map(g=>({ ...g, total: g.itens.reduce((s,i)=>s+i.valor,0) }));
 }
 function renderContasMesModal(){
   const mesAtual = todayStr().slice(0,7);
@@ -1388,10 +1403,22 @@ function renderContasMesModal(){
         <div class="cm-filtro"><select id="cm-plano" aria-label="Plano de contas">
           <option value="">Todos os planos de contas</option>
           ${state.planos.map(p=>`<option value="${escapeAttr(p.id)}" ${d.plano===p.id?'selected':''}>${escapeHtml(p.label)}</option>`).join('')}
-        </select></div>
+        </select>
+          <div class="cm-filtro-2">
+            <select id="cm-tipo" aria-label="Tipo de despesa">
+              <option value="" ${!d.tipo?'selected':''}>Fixas e outras</option>
+              <option value="fixas" ${d.tipo==='fixas'?'selected':''}>Só despesas fixas</option>
+              <option value="outras" ${d.tipo==='outras'?'selected':''}>Só não fixas</option>
+            </select>
+            <select id="cm-sit" aria-label="Situação">
+              <option value="" ${!d.sit?'selected':''}>Pagas e não pagas</option>
+              <option value="pagas" ${d.sit==='pagas'?'selected':''}>Só pagas</option>
+              <option value="abertas" ${d.sit==='abertas'?'selected':''}>Só não pagas</option>
+            </select>
+          </div></div>
         ${d.itens.length===0 ? `<p class="cm-vazio">Nenhuma despesa fixa, parcela ou despesa paga neste mês. Marque as despesas que se repetem como <b>📌 Despesa fixa</b>, e lance as compras parceladas com o campo <b>Parcelas</b>.</p>` : `
         <div class="cm-lista">
-          ${d.itens.map(i=>{
+          ${secoesContasMes(d).map(sec=>`<div class="cm-sec"><span>${sec.titulo}</span><b>${fmtMoney(sec.total)}</b></div>` + sec.itens.map(i=>{
             const atrasada = !i.pago && i.venc < hoje;
             const marca = i.pago
               ? `<button type="button" class="cm-check ok" data-cm-desfazer="${escapeAttr(i.id)}" title="Paga em ${fmtDate(i.pagamento)} — toque para desmarcar">✓</button>`
@@ -1406,7 +1433,7 @@ function renderContasMesModal(){
             <div class="cm-valor">${i.lancada ? '' : '~ '}${fmtMoney(i.valor)}</div>
             ${marca}
           </div>`;
-          }).join('')}
+          }).join('')).join('')}
           <div class="cm-linha cm-total"><div class="cm-nome">TOTAL</div><div class="cm-valor">${fmtMoney(d.total)}</div><span class="cm-check-vazio"></span></div>
         </div>
         <div class="cm-resumo">
@@ -1621,6 +1648,8 @@ function bindEvents(){
   on('#btn-fixas', 'click', ()=>{ state.fixasModalOpen = true; state.fixasMes = ''; state.exportOpen = false; render(); });
   on('#btn-cm', 'click', ()=>{ fecharModais(); state.cmOpen = true; state.exportOpen = false; render(); });
   on('#cm-close', 'click', ()=>{ fecharModais(); render(); });
+  on('#cm-tipo', 'change', e=>{ state.cmTipo = e.target.value; render(); });
+  on('#cm-sit', 'change', e=>{ state.cmSit = e.target.value; render(); });
   on('#cm-plano', 'change', e=>{ state.cmPlano = e.target.value; render(); });
   onAll('[data-cm-nav]', 'click', b=>navMes('cmMes', b.dataset.cmNav));
   onAll('[data-cm-pagar]', 'click', b=>{
