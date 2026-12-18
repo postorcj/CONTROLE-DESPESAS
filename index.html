@@ -1407,13 +1407,13 @@ function renderContasMesModal(){
           <div class="cm-filtro-2">
             <select id="cm-tipo" aria-label="Tipo de despesa">
               <option value="" ${!d.tipo?'selected':''}>Fixas e outras</option>
-              <option value="fixas" ${d.tipo==='fixas'?'selected':''}>Só despesas fixas</option>
-              <option value="outras" ${d.tipo==='outras'?'selected':''}>Só não fixas</option>
+              <option value="fixas" ${d.tipo==='fixas'?'selected':''}>Despesas fixas</option>
+              <option value="outras" ${d.tipo==='outras'?'selected':''}>Não fixas</option>
             </select>
             <select id="cm-sit" aria-label="Situação">
               <option value="" ${!d.sit?'selected':''}>Pagas e não pagas</option>
-              <option value="pagas" ${d.sit==='pagas'?'selected':''}>Só pagas</option>
-              <option value="abertas" ${d.sit==='abertas'?'selected':''}>Só não pagas</option>
+              <option value="pagas" ${d.sit==='pagas'?'selected':''}>Pagas</option>
+              <option value="abertas" ${d.sit==='abertas'?'selected':''}>Não pagas</option>
             </select>
           </div></div>
         ${d.itens.length===0 ? `<p class="cm-vazio">Nenhuma despesa fixa, parcela ou despesa paga neste mês. Marque as despesas que se repetem como <b>📌 Despesa fixa</b>, e lance as compras parceladas com o campo <b>Parcelas</b>.</p>` : `
