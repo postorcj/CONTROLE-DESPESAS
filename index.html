@@ -755,7 +755,10 @@ function lancarFixa(chave, mesRef){
   if(!f) return;
   state.prefill = { fornecedor: f.nome, plano: f.plano, valor: f.valorUltimo, vencimento: f.vencEsperado };
   state.modalTipo = 'conta-a-pagar'; state.editId = null;
+  const veioDoCM = state.cmOpen;
+  const mesCM = state.cmMes;
   state.modalOpen = true; state.fixasModalOpen = false; state.fixasMes = ''; state.exportOpen = false;
+  if(veioDoCM){ state.cmOpen = false; state.voltarCM = true; state.cmMes = mesCM; }
   render();
 }
 function removerDasFixas(chave){
