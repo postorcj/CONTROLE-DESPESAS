@@ -1353,7 +1353,7 @@ const ehParcela = c => /\(\d+\/\d+\)\s*$/.test(String(c.fornecedor||''));
 function dadosContasMes(mes){
   const filtroPlano = state.cmPlano && state.planos.some(p=>p.id===state.cmPlano) ? state.cmPlano : '';
   const itens = state.contas
-    .filter(c=>String(c.vencimento||'').slice(0,7)===mes && (c.fixa || ehParcela(c)) && (!filtroPlano || c.plano===filtroPlano))
+    .filter(c=>String(c.vencimento||'').slice(0,7)===mes && (c.fixa || ehParcela(c) || c.pagamento) && (!filtroPlano || c.plano===filtroPlano))
     .map(c=>({ id:c.id, nome:c.fornecedor, valor:Number(c.valor)||0, venc:c.vencimento, pago:!!c.pagamento, pagamento:c.pagamento, obs:c.comentario||'', lancada:true, plano:c.plano }));
   calcularFixas(mes).filter(f=>f.status==='pendente' && (!filtroPlano || f.plano===filtroPlano)).forEach(f=>{
     itens.push({ chave:f.chave, nome:f.nome, valor:Number(f.valorUltimo)||0, venc:f.vencEsperado, pago:false, obs:'', lancada:false, plano:f.plano });
@@ -1389,7 +1389,7 @@ function renderContasMesModal(){
           <option value="">Todos os planos de contas</option>
           ${state.planos.map(p=>`<option value="${escapeAttr(p.id)}" ${d.plano===p.id?'selected':''}>${escapeHtml(p.label)}</option>`).join('')}
         </select></div>
-        ${d.itens.length===0 ? `<p class="cm-vazio">Nenhuma despesa fixa ou parcela neste mês. Marque as despesas que se repetem como <b>📌 Despesa fixa</b>, e lance as compras parceladas com o campo <b>Parcelas</b>.</p>` : `
+        ${d.itens.length===0 ? `<p class="cm-vazio">Nenhuma despesa fixa, parcela ou despesa paga neste mês. Marque as despesas que se repetem como <b>📌 Despesa fixa</b>, e lance as compras parceladas com o campo <b>Parcelas</b>.</p>` : `
         <div class="cm-lista">
           ${d.itens.map(i=>{
             const atrasada = !i.pago && i.venc < hoje;
